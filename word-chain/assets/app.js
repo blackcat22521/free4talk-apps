@@ -400,6 +400,9 @@
       return accept(id, w, false);
     }
     const voters = voterList(id);
+    // Playing alone there is nobody to ask: the player may count the word themselves.
+    const solo = S.settings.vote && S.roster.length === 1;
+    if (solo) return ask ? accept(id, w, false) : nope('unknown', { w: w.shown, canSelf: true });
     const canVote = S.settings.vote && voters.length > 0;
     const canAsk = canVote && S.asks < MAX_ASKS;
     if (ask && canAsk) return startVote(id, w, voters);
@@ -917,8 +920,8 @@
     fb.textContent = myNo ? noText(myNo) : '';
     fb.className = myNo ? 'bad' : '';
     const ask = $('#ask-btn');
-    ask.hidden = !(myNo && myNo.k === 'unknown' && myNo.canAsk);
-    ask.textContent = `🗳 ${tr('play.ask')}`;
+    ask.hidden = !(myNo && myNo.k === 'unknown' && (myNo.canAsk || myNo.canSelf));
+    ask.textContent = myNo && myNo.canSelf ? `✓ ${tr('play.selfOk')}` : `🗳 ${tr('play.ask')}`;
   }
 
   function noText(d) {
@@ -934,7 +937,7 @@
       case 'dead':
         return tr('no.dead', d.x);
       case 'unknown':
-        return tr('no.unknown', d.w) + (d.canAsk ? tr('no.unknownAsk') : '');
+        return tr('no.unknown', d.w) + (d.canAsk ? tr('no.unknownAsk') : d.canSelf ? tr('no.unknownSelf') : '');
       case 'noAsks':
         return `${tr('no.unknown', d.w)} ${tr('no.noAsks')}`;
       case 'voteNo':
