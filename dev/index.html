@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Fake Free4Talk room</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { margin: 0; font: 14px system-ui, sans-serif; background: #0b0c18; color: #ddd; }
+      #bar { display: flex; gap: 10px; align-items: center; padding: 10px 14px; flex-wrap: wrap; }
+      #bar button, #bar select { padding: 5px 10px; }
+      #room { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 12px; padding: 0 14px 14px; }
+      .slot { background: #1a1c30; border-radius: 8px; padding: 6px; }
+      .slot header { display: flex; gap: 8px; align-items: center; padding: 0 4px 6px; font-size: 13px; }
+      .slot header span { flex: 1; }
+      .slot iframe { display: block; width: 100%; height: 600px; border: 0; border-radius: 6px; }
+      .slot.min iframe { width: 340px; height: 230px; }
+      .slot.closed iframe { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="bar">
+      <b>Fake Free4Talk room</b>
+      <button id="add">+ Add player</button>
+      <label>UDP loss
+        <select id="loss"><option value="0">0%</option><option value="0.15" selected>15%</option><option value="0.4">40%</option></select>
+      </label>
+      <span>Each player's iframe behaves like the real one: same sandbox, `from` on every message, participant list without yourself.</span>
+    </div>
+    <div id="room"></div>
+    <script>
+      const APP_ORIGIN = 'http://localhost:3456';
+      const APP = `${APP_ORIGIN}/${(new URLSearchParams(location.search).get('app') || 'word-chain').replace(/[^a-z0-9-]/g, '')}/`;
+      const players = [];
+      let count = 0;
+
+      const post = (p, msg) => p.frame.contentWindow.postMessage(msg, APP_ORIGIN);
+      const open = () => players.filter(p => p.ready && !p.closed);
+      const listFor = p => open().filter(o => o !== p).map(o => ({ id: o.id, role: o.role }));
+      const sendLists = () => open().forEach(p => post(p, { cmd: 'PARTICIPANT_LIST', data: listFor(p) }));
+
+      function add() {
+        const id = `p${++count}`;
+        const role = players.length ? 'GUEST' : 'OWNER';
+        const slot = document.createElement('div');
+        slot.className = 'slot';
+        slot.innerHTML = `<header><span>${id} · ${role}</span><button class="min">Minimize</button><button class="close">Close app</button></header>`;
+        const frame = document.createElement('iframe');
+        frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+        frame.src = `${APP}?t=${Date.now()}`;
+        slot.append(frame);
+        document.querySelector('#room').append(slot);
+        const p = { id, role, frame, slot, ready: false, closed: false, mode: 'NORMAL' };
+        slot.querySelector('.min').onclick = e => {
+          p.mode = p.mode === 'NORMAL' ? 'MINIMIZED' : 'NORMAL';
+          e.target.textContent = p.mode === 'NORMAL' ? 'Minimize' : 'Restore';
+          slot.classList.toggle('min', p.mode === 'MINIMIZED');
+          if (p.ready && !p.closed) post(p, { cmd: 'DISPLAY_MODE', data: p.mode });
+        };
+        slot.querySelector('.close').onclick = e => {
+          p.closed = !p.closed;
+          e.target.textContent = p.closed ? 'Reopen app' : 'Close app';
+          slot.classList.toggle('closed', p.closed);
+          if (p.closed) {
+            frame.src = 'about:blank';
+            sendLists();
+          } else {
+            p.ready = false;
+            frame.src = `${APP}?t=${Date.now()}`;
+          }
+        };
+        players.push(p);
+      }
+
+      window.addEventListener('message', e => {
+        if (e.origin !== APP_ORIGIN) return;
+        const p = players.find(x => x.frame.contentWindow === e.source);
+        const m = e.data;
+        if (!p || p.closed || !m || typeof m !== 'object') return;
+        if (m.cmd === 'READY' && !p.ready) {
+          p.ready = true;
+          post(p, { cmd: 'ME', data: { id: p.id, role: p.role } });
+          post(p, { cmd: 'PARTICIPANT_LIST', data: listFor(p) });
+          post(p, { cmd: 'DISPLAY_MODE', data: p.mode });
+          post(p, { cmd: 'READY' });
+          sendLists();
+        } else if (m.cmd === 'MESSAGE') {
+          const loss = Number(document.querySelector('#loss').value);
+          String(m.to).split('|').forEach(id => {
+            const t = open().find(x => x.id === id);
+            if (!t || t === p) return;
+            if (m.protocol === 'UDP' && Math.random() < loss) return;
+            setTimeout(() => post(t, { cmd: 'MESSAGE', from: p.id, data: m.data }), m.protocol === 'UDP' ? 10 + Math.random() * 40 : 30);
+          });
+        }
+      });
+
+      document.querySelector('#add').onclick = add;
+      add();
+      add();
+      add();
+    </script>
+  </body>
+</html>

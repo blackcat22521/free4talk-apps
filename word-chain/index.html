@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Word Chain · Nối Từ</title>
+    <link rel="icon" href="./icon.png" />
+    <link rel="stylesheet" href="./assets/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header id="top">
+        <div id="brand"><span class="mark" aria-hidden="true"></span><b id="title">Word Chain</b></div>
+        <div id="status"></div>
+        <div id="tools">
+          <button id="lang-btn" type="button">EN</button>
+          <button id="sound-btn" type="button" aria-pressed="true">🔊</button>
+          <button id="help-btn" type="button">?</button>
+        </div>
+      </header>
+
+      <section id="seats" aria-label="Players"></section>
+
+      <!-- Lobby -->
+      <main id="lobby" class="stage" hidden>
+        <div class="card how">
+          <h2 id="how-title"></h2>
+          <ol id="how-steps"></ol>
+        </div>
+        <div class="card settings">
+          <h2 id="set-title"></h2>
+          <div id="set-rows"></div>
+          <p id="set-note" class="muted"></p>
+        </div>
+        <div class="lobby-bar">
+          <div id="seat-choice" class="seg"></div>
+          <button id="start-btn" type="button" class="primary"></button>
+          <p id="lobby-msg" class="muted"></p>
+        </div>
+      </main>
+
+      <!-- Playing -->
+      <main id="play" class="stage" hidden>
+        <div id="board" class="card">
+          <p id="news" class="news"></p>
+          <div id="current" aria-live="polite"></div>
+          <div id="timer" aria-hidden="true"><i></i><span></span></div>
+          <div id="turn-line"></div>
+          <div id="entry" hidden>
+            <input id="word-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" />
+            <button id="send-btn" type="button" class="primary"></button>
+          </div>
+          <div id="entry-extra" hidden>
+            <p id="feedback" role="status"></p>
+            <div class="row">
+              <button id="ask-btn" type="button" class="ghost" hidden></button>
+              <button id="giveup-btn" type="button" class="ghost danger"></button>
+            </div>
+          </div>
+          <p id="typing" class="typing"></p>
+          <div id="vote" hidden></div>
+        </div>
+        <div id="chain-wrap" class="card">
+          <h3 id="chain-title"></h3>
+          <ol id="chain"></ol>
+        </div>
+      </main>
+
+      <!-- Game over -->
+      <main id="end" class="stage" hidden>
+        <div id="winner" class="card winner"></div>
+        <div class="card stats">
+          <div id="stats"></div>
+          <h3 id="rank-title"></h3>
+          <ol id="ranking"></ol>
+        </div>
+        <div class="card full-chain">
+          <h3 id="full-title"></h3>
+          <ol id="full-chain"></ol>
+        </div>
+        <div class="lobby-bar">
+          <button id="again-btn" type="button" class="primary"></button>
+          <p id="end-msg" class="muted"></p>
+        </div>
+      </main>
+
+      <div id="gone" class="stage" hidden><div class="card"><p id="gone-text"></p></div></div>
+    </div>
+
+    <div id="help" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="sheet">
+        <h2 id="help-title"></h2>
+        <dl id="help-body"></dl>
+        <button id="help-close" type="button" class="primary"></button>
+      </div>
+    </div>
+    <div id="toast" role="status" hidden></div>
+
+    <!-- No <form>: Free4Talk's iframe sandbox does not allow forms. -->
+    <script src="./assets/f4t.js"></script>
+    <script src="./assets/lang.js"></script>
+    <script src="./assets/starters.js"></script>
+    <script src="./assets/i18n.js"></script>
+    <script src="./assets/app.js"></script>
+  </body>
+</html>

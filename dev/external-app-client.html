@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      html, body { margin: 0; background: transparent; overflow: hidden; }
+      .avatar { border-radius: 50%; display: grid; place-items: center; color: #fff; font: 700 16px system-ui, sans-serif; }
+    </style>
+  </head>
+  <body>
+    <script>
+      // Stand-in for Free4Talk's profile renderer (type=name | avatar), for local testing only.
+      const q = new URLSearchParams(location.search);
+      const id = q.get('id') || '?';
+      const n = Number(id.replace(/\D/g, '')) || 0;
+      const NAMES = ['Lan Anh', 'Kenji', 'Sofia', 'Minh Tuấn', 'Olga', 'Bảo Ngọc', 'Diego', 'Hà My'];
+      const name = NAMES[(n - 1 + NAMES.length) % NAMES.length];
+      const el = document.createElement('div');
+      if (q.get('type') === 'avatar') {
+        el.className = 'avatar';
+        el.textContent = name[0];
+        el.style.width = q.get('width') || '32px';
+        el.style.height = q.get('height') || '32px';
+        el.style.background = `hsl(${n * 67} 55% 50%)`;
+      } else {
+        el.textContent = name;
+        for (const [k, v] of q) if (!['type', 'id'].includes(k)) el.style[k] = v;
+      }
+      document.body.append(el);
+    </script>
+  </body>
+</html>
