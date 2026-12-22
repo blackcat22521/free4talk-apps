@@ -52,7 +52,8 @@ dev/                   local test bench: a fake Free4Talk room
 
 A describe-and-guess race for a voice room. The describer sees a board of 16 words and describes any of them, in any order, out loud in the room, without saying the word itself. Everyone else races to type the words: the first right guess takes the word, and wrong guesses cost nothing. Everyone describes in turn; most points after the last round wins.
 
-- **Points:** Easy 10, Normal 20, Hard 30, Insane 50 (or *Mixed*). With describer points on, the describer also gets half of each word found.
+- **Points:** every word scores by how hard it is, and its tile's colour shows it: plain 10, purple 20, gold 30, pink 50. The *Level* setting picks the mix on a board: *Normal* is mostly 20-point words with a few 10s and 30s, *Mixed* has every level. With describer points on, the describer also gets half of each word found.
+- **Between turns:** everyone sees the last turn's words (who found each one, and the ones missed), its points, the top guesser and the leaderboard with each player's gain and rank change. The next describer presses *Start turn* when ready, or *Pass turn* (no mic? keep guessing): alone, the turn goes to the next player; in teams, a teammate describes instead, and a team where everyone passes gives its turn to the next team. The host can skip someone who is away.
 - **Bonus words:** when only 4 words are left, 4 more appear, up to 32 a turn. Find them all and the turn ends early.
 - **English and Vietnamese:** each player picks EN or VI for their own screen; the host picks the language of the words (240 easy, 240 normal, 200 hard and 130 insane words in each).
 - **Typos:** *Allowed* takes a guess without accents (*con meo* = *con mèo*) and lets a long word be off by a letter or two (*harbour* = *harbor*). *Exact only* wants the accents right. Either way, case, spaces and the old or new tone placement (*hoà* / *hòa*) don't matter.
@@ -64,8 +65,8 @@ Room and screen:
 
 - **The OWNER's browser is the referee.** It deals the words, checks every guess, runs the clock and broadcasts a public `STATE` over TCP that never holds a word before it is found. The words go privately (`B`) to the describer and to everyone not guessing this turn.
 - **Every guess shows** under the guesser's seat, so the describer can steer them. The board shows found words in the finder's colour; guessers see the other tiles only as their points.
-- **Players and watchers** as in Word Chain: people who join mid-game watch (and see the board). A player who closes the app is dropped; if it was the describer, the turn ends. The host leaving ends the game.
-- **Minimized mode** keeps the clock, the board and the guess box.
+- **Players and watchers** as in Word Chain: people who join mid-game watch (and see the board). A player who closes the app is dropped; if it was the describer, the turn ends (or, before it starts, passes on). The host leaving ends the game.
+- **Minimized mode** keeps the clock, the board and the guess box, and between turns the *Start* and *Pass* buttons.
 
 Privacy: no accounts, no personal data, no network calls besides Free4Talk messages and the app's own files. `localStorage` keeps only this device's choices (`qc-lang`, `qc-sound`, `qc-watch`) and, for a host, the settings and custom words (`qc-settings`, `qc-custom`).
 

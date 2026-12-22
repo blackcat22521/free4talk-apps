@@ -19,15 +19,21 @@
 
   const LEVELS = ['easy', 'normal', 'hard', 'insane'];
   const POINTS = { easy: 10, normal: 20, hard: 30, insane: 50 };
-  const MIX = { easy: 3, normal: 4, hard: 3, insane: 1 }; // weights for "Mixed"
+  // Every word scores its own level. The Level setting picks the mix on a board:
+  // "Normal" is mostly 20-point words with some 10s and 30s.
+  const MIXES = {
+    easy: { easy: 75, normal: 25 },
+    normal: { easy: 15, normal: 65, hard: 20 },
+    hard: { normal: 20, hard: 65, insane: 15 },
+    insane: { hard: 35, insane: 65 },
+    mixed: { easy: 27, normal: 37, hard: 27, insane: 9 },
+  };
   const ROUNDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   const TIMES = [30, 60, 90, 120, 180];
   const TEAMS = [0, 2, 3, 4];
   const BOARD = 16;
   const BONUS = 4; // words added when only this many are left
   const MAX_WORDS = 32;
-  const READY_MS = 4000;
-  const RESULT_MS = 7000;
   const GUESS_GAP_MS = 200;
   const MAX_CUSTOM = 300;
   const TEAM_COLORS = ['#4cc9f0', '#ff6f9c', '#ffd166', '#7bd389'];
@@ -123,7 +129,7 @@
 
   // ------------------------------------------------------------ public state (sent by the owner)
   let S = {
-    phase: 'LOBBY', // LOBBY | READY | TURN | RESULT | END
+    phase: 'LOBBY', // LOBBY | READY (waiting for the describer to start) | TURN | END
     game: 0,
     settings: { ...DEFAULTS },
     custom: 0, // how many custom words the host has
@@ -142,10 +148,11 @@
     last: {}, // id -> { x, ok }: their last guess this turn
     hits: 0,
     turnPts: 0,
-    reveal: null, // RESULT: every word of the turn, { w, p, by }
+    reveal: null, // the last turn's words: { w, p, by }
+    prev: null, // the last turn: { describer, tm, hits, total, pts, delta: { id: points }, top }
     end: null, // { ranking, teams }
   };
-  const inGame = () => S.phase === 'READY' || S.phase === 'TURN' || S.phase === 'RESULT';
+  const inGame = () => S.phase === 'READY' || S.phase === 'TURN';
   const teamGame = () => S.settings.teams > 0;
   const active = id => S.roster.includes(id) && !S.left.includes(id);
   function isGuesser(id, phase = S.phase) {
@@ -173,6 +180,8 @@
     custom: [], // { w, p }
     customText: '',
     lastGuess: {},
+    passed: new Set(), // who passed this turn (teams: the turn moves to a teammate)
+    start: {}, // scores when the turn began
     init: false,
   };
 
@@ -236,6 +245,13 @@
         return push();
       case 'G':
         return guess(from, d.x, d.n);
+      case 'GO':
+        if (S.phase === 'READY' && from === S.describer && d.n === S.turnNo) beginBoard();
+        return;
+      case 'PASS':
+        // The describer, or the host for someone who is away.
+        if (S.phase === 'READY' && d.n === S.turnNo && (from === S.describer || from === me.id)) passTurn();
+        return;
       case 'DONE':
         if (S.phase === 'TURN' && from === S.describer && d.n === S.turnNo) endTurn();
         return;
@@ -308,7 +324,7 @@
     if (startProblem()) return push();
     const players = lobbyPlayers();
     const n = S.settings.teams;
-    Object.assign(S, { game: S.game + 1, roster: players, left: [], score: {}, tscore: Array(n).fill(0), turnNo: 0, end: null });
+    Object.assign(S, { game: S.game + 1, roster: players, left: [], score: {}, tscore: Array(n).fill(0), turnNo: 0, end: null, prev: null, reveal: null });
     players.forEach(id => (S.score[id] = 0));
     O.plan = [];
     if (n) {
@@ -330,18 +346,21 @@
     nextTurn();
   }
 
+  // The team's next describer, skipping anyone who passed this turn.
   function describerOf(t) {
     const list = O.members[t];
     if (list.filter(active).length < 2) return ''; // nobody left to guess
     for (let i = 0; i < list.length; i++) {
       const id = list[O.ptr[t]++ % list.length];
-      if (active(id)) return id;
+      if (active(id) && !O.passed.has(id)) return id;
     }
     return '';
   }
 
+  // The next turn waits (READY) until its describer presses Start or Pass.
   function nextTurn() {
     if (S.roster.filter(active).length < 2) return endGame();
+    O.passed = new Set();
     while (++O.idx < O.plan.length) {
       const p = O.plan[O.idx];
       const who = p.tm === undefined ? (active(p.id) ? p.id : '') : describerOf(p.tm);
@@ -356,20 +375,34 @@
         last: {},
         hits: 0,
         turnPts: 0,
-        reveal: null,
       });
       O.board = [];
       O.lastGuess = {};
-      O.endsAt = Date.now() + READY_MS;
+      O.endsAt = 0;
       push();
       return evt('ready');
     }
     endGame();
   }
 
+  // Someone who can't (or won't) describe passes: in a team game a teammate
+  // describes instead, alone the turn goes to the next player.
+  function passTurn() {
+    if (S.phase !== 'READY') return;
+    O.passed.add(S.describer);
+    const p = O.plan[O.idx];
+    const mate = p && p.tm !== undefined ? describerOf(p.tm) : '';
+    if (!mate) return nextTurn();
+    S.describer = mate;
+    S.turnNo++;
+    push();
+    evt('ready');
+  }
+
   const pub = t => ({ p: t.p, w: t.by ? t.w : '', by: t.by });
 
   function beginBoard() {
+    O.start = { ...S.score };
     O.board = deal(BOARD);
     S.board = O.board.map(pub);
     S.phase = 'TURN';
@@ -385,24 +418,27 @@
     (only ? [only] : present()).forEach(id => seesBoard(id) && toOne(id, msg));
   }
 
-  function pickLevel() {
-    const lv = S.settings.level;
-    if (lv !== 'mixed') return lv;
-    let r = Math.random() * LEVELS.reduce((s, l) => s + MIX[l], 0);
-    for (const l of LEVELS) {
-      r -= MIX[l];
-      if (r < 0) return l;
+  // The levels of n words, in the setting's proportions (the remainder drawn at random).
+  function levelsFor(n) {
+    const mix = MIXES[S.settings.level] || MIXES.normal;
+    const sum = LEVELS.reduce((s, l) => s + (mix[l] || 0), 0);
+    const out = [];
+    LEVELS.forEach(l => {
+      for (let k = 0; k < Math.floor((n * (mix[l] || 0)) / sum); k++) out.push(l);
+    });
+    while (out.length < n) {
+      let r = Math.random() * sum;
+      out.push(LEVELS.find(l => (r -= mix[l] || 0) < 0) || 'normal');
     }
-    return 'normal';
+    return shuffle(out);
   }
   // The next word from a shuffled bag that isn't on the board. Bags last across
   // games, so words come back only after all the others have been dealt.
-  function take(onBoard) {
+  function take(onBoard, lv) {
     const st = S.settings;
     let key = 'custom';
     let src = O.custom;
     if (!st.custom) {
-      const lv = pickLevel();
       key = `${st.lang}:${lv}`;
       src = ((WORDS[st.lang] || {})[lv] || []).map(w => ({ w, p: POINTS[lv] }));
     }
@@ -422,8 +458,8 @@
   }
   function deal(n) {
     const out = [];
-    for (let i = 0; i < n; i++) {
-      const c = take([...O.board, ...out]);
+    for (const lv of levelsFor(n)) {
+      const c = take([...O.board, ...out], lv);
       if (!c) break;
       out.push(c);
     }
@@ -475,20 +511,27 @@
     evt('hit', { id, p: tile.p, bonus: more.length });
   }
 
+  // The turn's summary stays on screen while the next describer gets ready.
   function endTurn() {
     if (S.phase !== 'TURN') return;
-    S.phase = 'RESULT';
+    const delta = {};
+    S.roster.forEach(id => {
+      const d = (S.score[id] || 0) - (O.start[id] || 0);
+      if (d) delta[id] = d;
+    });
+    const guessers = Object.keys(delta).filter(id => id !== S.describer);
+    const top = guessers.sort((a, b) => delta[b] - delta[a])[0] || '';
+    S.prev = { describer: S.describer, tm: S.tm, r: S.round, hits: S.hits, total: O.board.length, pts: S.turnPts, delta, top };
     S.reveal = O.board.map(t => ({ w: t.w, p: t.p, by: t.by }));
-    O.endsAt = Date.now() + RESULT_MS;
-    push();
-    evt('result');
+    O.endsAt = 0;
+    nextTurn();
   }
 
   function endGame() {
     const ranking = [...S.roster].sort((a, b) => (S.score[b] || 0) - (S.score[a] || 0));
     const teams = teamGame() ? S.tscore.map((_, t) => t).sort((a, b) => S.tscore[b] - S.tscore[a]) : [];
     S.end = { ranking, teams };
-    Object.assign(S, { phase: 'END', describer: '', tm: -1, board: [], last: {}, reveal: null });
+    Object.assign(S, { phase: 'END', describer: '', tm: -1, board: [], last: {}, reveal: null, prev: null });
     O.board = [];
     O.endsAt = 0;
     push();
@@ -514,7 +557,7 @@
       if (gone.length) {
         S.left.push(...gone);
         if (S.roster.filter(active).length < 2) return endGame();
-        if (gone.includes(S.describer) && S.phase === 'READY') return nextTurn();
+        if (gone.includes(S.describer) && S.phase === 'READY') return passTurn();
         if (S.phase === 'TURN' && (gone.includes(S.describer) || !S.roster.some(id => isGuesser(id)))) return endTurn();
       }
     }
@@ -524,9 +567,7 @@
   function ownerTick() {
     if (!isOwner() || !O.endsAt || Date.now() < O.endsAt) return;
     O.endsAt = 0;
-    if (S.phase === 'READY') beginBoard();
-    else if (S.phase === 'TURN') endTurn();
-    else if (S.phase === 'RESULT') nextTurn();
+    if (S.phase === 'TURN') endTurn();
   }
 
   // ------------------------------------------------------------ client
@@ -559,7 +600,7 @@
   function applyState(d) {
     if (!d.s || typeof d.s !== 'object') return;
     S = d.s;
-    total = S.phase === 'READY' ? READY_MS : S.phase === 'RESULT' ? RESULT_MS : Math.max(1, S.settings.time * 1000);
+    total = Math.max(1, S.settings.time * 1000);
     deadline = d.rem ? Date.now() + d.rem : 0;
     const newTurn = S.turnNo !== seen.turnNo || S.game !== seen.game;
     if (newTurn) {
@@ -588,8 +629,6 @@
           toast(tr('toast.bonus', d.bonus), 'good');
         }
         return flashSeat(d.id);
-      case 'result':
-        return sound.soft();
       case 'end':
         return sound.win();
       default:
@@ -704,6 +743,7 @@
         const el = seatEl(id);
         const watch = view === 'lobby' && S.watchers.includes(id);
         const desc = view === 'play' && S.describer === id;
+        const next = desc && S.phase === 'READY';
         el.classList.toggle('me', id === me.id);
         el.classList.toggle('watch', watch);
         el.classList.toggle('turn', desc);
@@ -713,7 +753,7 @@
         let tag = '';
         if (view === 'lobby') tag = watch ? tr('seat.watch') : teamGame() ? teamName(S.team[id]) : tr('seat.play');
         else if (S.left.includes(id)) tag = tr('seat.left');
-        else if (desc) tag = `🎤 ${tr('seat.describing')}`;
+        else if (desc) tag = `🎤 ${tr(next ? 'seat.next' : 'seat.describing')}`;
         else if (teamGame()) tag = teamName(S.team[id]);
         if (id === ownerId()) tag = `★ ${tag}`;
         el._tag.textContent = tag;
@@ -782,8 +822,13 @@
     $('#custom-note').textContent = isOwner() ? tr('custom.count', S.custom, BOARD) : tr('custom.guest', S.custom);
     let note = '';
     if (!isOwner()) note = tr('lobby.hostOnly');
-    else if (!st.custom) note = st.level === 'mixed' ? tr('note.mixed') : tr('note.level', tr(`level.${st.level}`), POINTS[st.level]);
-    $('#set-note').textContent = note;
+    else if (st.level === 'mixed') note = tr('note.mixed');
+    else {
+      const mix = MIXES[st.level];
+      const [main, ...rest] = LEVELS.filter(l => mix[l]).sort((a, b) => mix[b] - mix[a]);
+      note = tr('note.mix', POINTS[main], rest.map(l => POINTS[l]).sort((a, b) => a - b));
+    }
+    $('#set-note').textContent = st.custom && isOwner() ? '' : note;
 
     renderTeams();
 
@@ -866,66 +911,170 @@
   }
 
   // ---------------- playing
+  // A word tile. Its level shows in its color and its points badge.
+  function tile(t) {
+    const li = h('li', `tile lv-${levelOf(t.p)}`);
+    if (t.by) {
+      li.classList.add('found');
+      li.style.setProperty('--c', colorOf(t.by));
+    }
+    li.append(h('small', 'pts', String(t.p)), h('span', 'w', t.w || '? ? ?'));
+    if (!t.w) li.classList.add('hidden');
+    return li;
+  }
+
   function renderPlay() {
     renderTeambar();
-    const role = $('#role');
+    const ready = S.phase === 'READY';
+    $('#board-card').hidden = ready;
+    $('#summary').hidden = !ready;
+    if (ready) return renderSummary();
+
     const desc = S.describer;
     const mineDesc = desc === me.id;
-    const willGuess = active(me.id) && !mineDesc && (!teamGame() || S.team[me.id] === S.tm);
     const forTeam = S.tm >= 0 ? ` · ${teamName(S.tm)}` : '';
     let parts;
-    if (S.phase === 'READY') {
-      parts = mineDesc
-        ? [h('b', 'big', `🎤 ${tr('play.youDescribe')}`), h('span', 'muted', tr('play.getReady'))]
-        : [chip('desc', desc, 26, 15, '#ffffff'), h('span', 'muted', tr('play.describesNext') + forTeam), h('b', 'soon', willGuess ? tr('play.readyGuess') : tr('play.readyWatch'))];
-    } else if (S.phase === 'TURN') {
-      if (mineDesc) parts = [h('b', 'big', `🎤 ${tr('play.describe')}`), h('span', 'muted', tr('play.dontSay'))];
-      else {
-        parts = [chip('desc', desc, 26, 15, '#ffffff'), h('span', 'muted', tr('play.isDescribing') + forTeam)];
-        if (willGuess) parts.push(h('b', 'soon', tr('play.guessNow')));
-        else if (!active(me.id)) parts.push(h('span', 'soon dim', tr('play.watching')));
-        else parts.push(h('span', 'soon dim', tr('play.otherTeam', teamName(S.tm))));
-      }
-    } else {
-      parts = [h('b', 'big', tr('play.timeUp')), h('span', 'muted', tr('play.turnPts', S.turnPts) + forTeam)];
+    if (mineDesc) parts = [h('b', 'big', `🎤 ${tr('play.describe')}`), h('span', 'muted', tr('play.dontSay'))];
+    else {
+      parts = [chip('desc', desc, 26, 15, '#ffffff'), h('span', 'muted', tr('play.isDescribing') + forTeam)];
+      if (isGuesser(me.id)) parts.push(h('b', 'soon', tr('play.guessNow')));
+      else if (!active(me.id)) parts.push(h('span', 'soon dim', tr('play.watching')));
+      else parts.push(h('span', 'soon dim', tr('play.otherTeam', teamName(S.tm))));
     }
-    place(role, parts);
+    place($('#role'), parts);
 
-    const tiles = $('#board');
-    const msg = $('#board-msg');
-    let list = [];
-    if (S.phase === 'READY') {
-      msg.textContent = tr('play.boardSoon');
-    } else if (S.phase === 'TURN') {
-      const sees = seesBoard(me.id) && words.n === S.turnNo;
-      list = S.board.map((t, i) => ({ ...t, w: t.w || (sees ? words.w[i] || '' : ''), hidden: !t.w && !sees }));
-      msg.textContent = '';
-    } else {
-      list = (S.reveal || []).map(t => ({ ...t, missed: !t.by }));
-      msg.textContent = '';
+    const sees = seesBoard(me.id) && words.n === S.turnNo;
+    $('#board').replaceChildren(...S.board.map((t, i) => tile({ ...t, w: t.w || (sees ? words.w[i] || '' : '') })));
+    $('#found-line').textContent = tr('play.found', S.hits, S.board.length, S.turnPts);
+    $('#desc-tools').hidden = !mineDesc;
+    $('#done-btn').textContent = tr('play.endTurn');
+    renderGuess();
+  }
+
+  // ---------------- between turns: the last turn, the leaderboard, who's next
+  let sumSig = '';
+  function renderSummary() {
+    const p = S.prev;
+    $('#summary').classList.toggle('has-prev', !!p);
+    ['#sum-head', '#sum-words', '#lead-card'].forEach(s => ($(s).hidden = !p));
+    renderNext();
+    const sig = JSON.stringify([S.game, p, S.score, S.left, uiLang]);
+    if (!p || sig === sumSig) return;
+    sumSig = sig;
+
+    // The headline: what the last turn scored.
+    const team = p.tm >= 0 ? ` · ${teamName(p.tm)}` : '';
+    const who = (slot, id) => (id === me.id ? h('b', null, tr('sum.me')) : chip(slot, id, 22, 13));
+    // Labels go before names: a name frame has a fixed width, so text after it would float.
+    const kicker = h('div', 'sum-kicker');
+    if (p.describer === me.id) kicker.append(h('b', null, tr('sum.you') + team));
+    else kicker.append(h('span', 'muted', tr('sum.by')), chip('prevd', p.describer, 22, 13));
+    if (p.tm >= 0 && p.describer !== me.id) {
+      const t = h('span', 'team-tag', teamName(p.tm));
+      t.style.setProperty('--c', TEAM_COLORS[p.tm]);
+      kicker.append(t);
     }
-    msg.hidden = !msg.textContent;
-    tiles.replaceChildren(
-      ...list.map(t => {
-        const li = h('li', `tile lv-${levelOf(t.p)}`);
-        if (t.by) {
-          li.classList.add('found');
-          li.style.setProperty('--c', colorOf(t.by));
+    const bar = h('div', 'bar');
+    const fill = h('i');
+    fill.style.width = `${p.total ? Math.round((100 * p.hits) / p.total) : 0}%`;
+    bar.append(fill);
+    const stats = h('div', 'sum-stats');
+    const stat = (icon, label, node, plus) => {
+      const row = h('div', 'stat');
+      row.append(h('span', 'ico', icon), h('span', 'muted', label));
+      if (node) row.append(node);
+      row.append(h('b', 'plus', `+${plus}`));
+      stats.append(row);
+    };
+    if (p.top) stat('🏆', tr('sum.top'), who('top', p.top), p.delta[p.top]);
+    if (p.delta[p.describer]) stat('🎤', tr('sum.desc'), null, p.delta[p.describer]);
+    if (p.delta[me.id] && me.id !== p.top && me.id !== p.describer) stat('⭐', tr('sum.me'), null, p.delta[me.id]);
+    $('#sum-head').replaceChildren(
+      kicker,
+      h('div', `sum-big${p.pts ? '' : ' none'}`, p.pts ? tr('sum.pts', p.pts) : tr('sum.none')),
+      h('div', 'muted', tr('sum.found', p.hits, p.total)),
+      bar,
+      stats
+    );
+
+    // Every word of the last turn, and who found it.
+    $('#sum-words-title').textContent = tr('sum.words');
+    $('#sum-count').textContent = `${p.hits}/${p.total}`;
+    $('#reveal').replaceChildren(
+      ...(S.reveal || []).map((t, i) => {
+        const li = tile(t);
+        const by = h('span', 'by');
+        if (t.by) by.append(nameTag(`rv${i}`, t.by, 11, colorOf(t.by), 'center'));
+        else {
+          li.classList.add('missed');
+          by.textContent = tr('sum.missed');
         }
-        if (t.hidden) li.classList.add('hidden');
-        if (t.missed) li.classList.add('missed');
-        li.append(h('span', 'w', t.hidden ? '? ? ?' : t.w), h('small', 'pts', String(t.p)));
+        li.append(by);
         return li;
       })
     );
-    const found = $('#found-line');
-    found.textContent = S.phase === 'READY' ? '' : tr('play.found', S.hits, S.board.length || (S.reveal || []).length, S.turnPts);
-    found.hidden = !found.textContent;
 
-    const done = $('#done-btn');
-    $('#desc-tools').hidden = !(S.phase === 'TURN' && mineDesc);
-    done.textContent = tr('play.endTurn');
-    renderGuess();
+    // Everyone's points, what the turn added and how the ranks moved.
+    $('#lead-title').textContent = tr('sum.lead');
+    const score = id => S.score[id] || 0;
+    const before = id => score(id) - (p.delta[id] || 0);
+    // Equal points share a rank; no arrows while everyone was still level.
+    const rankBy = (f, id) => 1 + S.roster.filter(x => f(x) > f(id)).length;
+    const level = S.roster.every(id => before(id) === before(S.roster[0]));
+    const now = [...S.roster].sort((a, b) => score(b) - score(a));
+    $('#lead').replaceChildren(
+      ...now.map(id => {
+        const li = h('li', 'rank');
+        li.style.setProperty('--c', colorOf(id));
+        const pos = rankBy(score, id);
+        const move = level ? 0 : rankBy(before, id) - pos;
+        li.append(
+          h('span', 'pos', String(pos)),
+          chip('lead', id, 24, 13),
+          h('span', 'muted small', S.left.includes(id) ? tr('seat.left') : ''),
+          h('span', `move${move > 0 ? ' up' : move < 0 ? ' down' : ''}`, move > 0 ? `▲${move}` : move < 0 ? `▼${-move}` : ''),
+          h('span', 'plus', p.delta[id] ? `+${p.delta[id]}` : ''),
+          h('b', 'pts', String(score(id)))
+        );
+        return li;
+      })
+    );
+  }
+
+  // Who describes next: they start the turn when ready, or pass.
+  let nextSig = '';
+  function renderNext() {
+    const mine = S.describer === me.id;
+    const sig = JSON.stringify([S.game, S.turnNo, S.describer, S.round, uiLang, me.id, isOwner(), active(me.id)]);
+    if (sig === nextSig) return;
+    nextSig = sig;
+    const info = [];
+    if (!S.prev || S.prev.r !== S.round) info.push(h('div', 'next-round', tr('next.round', S.round, S.settings.rounds)));
+    const tag = S.tm >= 0 ? h('span', 'team-tag', teamName(S.tm)) : null;
+    if (tag) tag.style.setProperty('--c', TEAM_COLORS[S.tm]);
+    if (mine) {
+      info.push(h('div', 'next-you', `🎤 ${tr('next.you')}`));
+      if (tag) info.push(tag);
+      info.push(h('p', 'muted', tr('next.youTip')));
+    } else {
+      const row = h('div', 'next-who');
+      row.append(h('span', 'muted', tr('next.them')), chip('next', S.describer, 34, 16, '#ffffff'));
+      info.push(row);
+      if (tag) info.push(tag);
+      const guessing = active(me.id) && (!teamGame() || S.team[me.id] === S.tm);
+      if (guessing) info.push(h('b', 'soon', tr('next.guess')));
+      else info.push(h('span', 'soon dim', active(me.id) ? tr('next.other', teamName(S.tm)) : tr('play.watching')));
+    }
+    $('#next-info').replaceChildren(...info);
+    const go = $('#go-btn');
+    const pass = $('#pass-btn');
+    go.hidden = !mine;
+    go.textContent = tr('next.start');
+    // The host can pass for someone who is away.
+    pass.hidden = !mine && !isOwner();
+    pass.textContent = mine ? tr('next.pass') : tr('next.skip');
+    pass.classList.toggle('tiny', !mine);
+    $('#next-msg').textContent = mine ? '' : tr('next.wait');
   }
 
   function renderTeambar() {
@@ -1052,7 +1201,7 @@
   function tick() {
     ownerTick();
     const box = $('#timer');
-    if (!inGame() || !deadline) {
+    if (S.phase !== 'TURN' || !deadline) {
       box.hidden = true;
       return;
     }
@@ -1060,10 +1209,9 @@
     const left = Math.max(0, deadline - Date.now());
     const secs = Math.ceil(left / 1000);
     box.querySelector('i').style.width = `${Math.min(100, (100 * left) / total)}%`;
-    box.querySelector('span').textContent = S.phase === 'TURN' ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : String(secs);
-    box.classList.toggle('hurry', S.phase === 'TURN' && secs <= 10);
-    box.classList.toggle('calm', S.phase !== 'TURN');
-    if (S.phase === 'TURN' && secs <= 5 && secs > 0 && secs !== lastBeep) {
+    box.querySelector('span').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+    box.classList.toggle('hurry', secs <= 10);
+    if (secs <= 5 && secs > 0 && secs !== lastBeep) {
       lastBeep = secs;
       sound.tick();
     }
@@ -1137,6 +1285,14 @@
   $('#done-btn').addEventListener('click', () => {
     sound.click();
     if (S.phase === 'TURN' && S.describer === me.id) toOwner({ t: 'DONE', n: S.turnNo });
+  });
+  $('#go-btn').addEventListener('click', () => {
+    sound.click();
+    if (S.phase === 'READY' && S.describer === me.id) toOwner({ t: 'GO', n: S.turnNo });
+  });
+  $('#pass-btn').addEventListener('click', () => {
+    sound.click();
+    if (S.phase === 'READY' && (S.describer === me.id || isOwner())) toOwner({ t: 'PASS', n: S.turnNo });
   });
   $('#start-btn').addEventListener('click', () => {
     sound.click();

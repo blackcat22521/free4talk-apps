@@ -53,6 +53,26 @@
       <!-- Playing -->
       <main id="play" class="stage" hidden>
         <div id="teambar" hidden></div>
+        <!-- Between turns: the last turn's words and scores, and who describes next. -->
+        <section id="summary" hidden>
+          <div id="sum-head" class="card"></div>
+          <div id="next-card" class="card">
+            <div id="next-info" aria-live="polite"></div>
+            <div id="next-btns">
+              <button id="pass-btn" type="button" class="ghost"></button>
+              <button id="go-btn" type="button" class="primary"></button>
+            </div>
+            <p id="next-msg" class="muted small"></p>
+          </div>
+          <div id="sum-words" class="card">
+            <div class="card-top"><h3 id="sum-words-title"></h3><span id="sum-count" class="muted small"></span></div>
+            <ol id="reveal" class="board"></ol>
+          </div>
+          <div id="lead-card" class="card">
+            <h3 id="lead-title"></h3>
+            <ol id="lead" class="ranks"></ol>
+          </div>
+        </section>
         <div id="board-card" class="card">
           <div id="role" aria-live="polite"></div>
           <div id="timer" aria-hidden="true"><i></i><span></span></div>
@@ -62,8 +82,7 @@
             <button id="send-btn" type="button" class="primary"></button>
           </div>
           <p id="reply" role="status"></p>
-          <p id="board-msg"></p>
-          <ol id="board"></ol>
+          <ol id="board" class="board"></ol>
           <p id="found-line" class="muted"></p>
           <div id="desc-tools" hidden><button id="done-btn" type="button" class="ghost"></button></div>
         </div>
