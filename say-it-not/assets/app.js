@@ -1,4 +1,4 @@
-// Quick Clue / Tả Nhanh: a Free4Talk External App.
+// Say It Not: a Free4Talk External App.
 //
 // One player describes the words on a board of 16, out loud in the room, without
 // saying them; the others race to type them. The first right guess takes the

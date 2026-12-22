@@ -2,7 +2,7 @@
 // picks the language of the words for the whole room (settings.lang).
 window.QC_I18N = {
   en: {
-    title: 'Quick Clue',
+    title: 'Say It Not',
     langBtn: 'EN',
     langTitle: 'Tiếng Việt',
     soundOn: 'Sound on',
@@ -103,9 +103,9 @@ window.QC_I18N = {
     'end.again': 'New game',
     'end.waitHost': 'The host can start a new game.',
 
-    'host.gone': 'The host closed the app, so this game ended. Ask them to open Quick Clue again.',
+    'host.gone': 'The host closed the app, so this game ended. Ask them to open Say It Not again.',
 
-    'help.title': 'Quick Clue: the rules',
+    'help.title': 'Say It Not: the rules',
     'help.body': [
       ['Goal', 'Score the most points. One player describes, the others guess. Everyone describes in turn.'],
       ['Describing', 'You see a board of 16 words. Describe any of them, in any order, out loud in the Free4Talk room. Synonyms, examples and “rhymes with” all work. Never say the word itself.'],
@@ -119,7 +119,7 @@ window.QC_I18N = {
   },
 
   vi: {
-    title: 'Tả Nhanh',
+    title: 'Say It Not',
     langBtn: 'VI',
     langTitle: 'English',
     soundOn: 'Bật âm thanh',
@@ -220,9 +220,9 @@ window.QC_I18N = {
     'end.again': 'Ván mới',
     'end.waitHost': 'Chủ phòng có thể bắt đầu ván mới.',
 
-    'host.gone': 'Chủ phòng đã tắt app nên ván này kết thúc. Nhờ họ mở lại Tả Nhanh nhé.',
+    'host.gone': 'Chủ phòng đã tắt app nên ván này kết thúc. Nhờ họ mở lại Say It Not nhé.',
 
-    'help.title': 'Tả Nhanh: luật chơi',
+    'help.title': 'Say It Not: luật chơi',
     'help.body': [
       ['Mục tiêu', 'Ghi nhiều điểm nhất. Một người tả, những người còn lại đoán. Mọi người lần lượt làm người tả.'],
       ['Người tả', 'Bạn thấy bảng 16 từ. Tả từ nào trước cũng được, nói to trong phòng Free4Talk. Dùng từ đồng nghĩa, ví dụ, “vần với”… đều được. Cấm nói đúng từ đó.'],

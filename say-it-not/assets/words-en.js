@@ -1,4 +1,4 @@
-// Built-in English words for Quick Clue. Points: easy 10, normal 20, hard 30, insane 50.
+// Built-in English words for Say It Not. Points: easy 10, normal 20, hard 30, insane 50.
 window.QC_WORDS = window.QC_WORDS || {};
 window.QC_WORDS.en = {
   easy: [

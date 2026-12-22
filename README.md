@@ -5,7 +5,7 @@ External apps for [Free4Talk](https://www.free4talk.com), hosted on GitHub Pages
 | App | Path | URL |
 |---|---|---|
 | Word Chain · Nối Từ | `word-chain` | https://blackcat22521.github.io/free4talk-apps/word-chain/ |
-| Quick Clue · Tả Nhanh | `quick-clue` | https://blackcat22521.github.io/free4talk-apps/quick-clue/ |
+| Say It Not | `say-it-not` | https://blackcat22521.github.io/free4talk-apps/say-it-not/ |
 
 ## Word Chain · Nối Từ
 
@@ -48,7 +48,7 @@ tools/build-dict.mjs   rebuilds the dictionaries and checks the opening words
 dev/                   local test bench: a fake Free4Talk room
 ```
 
-## Quick Clue · Tả Nhanh
+## Say It Not
 
 A describe-and-guess race for a voice room. The describer sees a board of 16 words and describes any of them, in any order, out loud in the room, without saying the word itself. Everyone else races to type the words: the first right guess takes the word, and wrong guesses cost nothing. Everyone describes in turn; most points after the last round wins.
 
@@ -70,7 +70,7 @@ Room and screen:
 Privacy: no accounts, no personal data, no network calls besides Free4Talk messages and the app's own files. `localStorage` keeps only this device's choices (`qc-lang`, `qc-sound`, `qc-watch`) and, for a host, the settings and custom words (`qc-settings`, `qc-custom`).
 
 ```
-quick-clue/
+say-it-not/
   index.html, icon.png (48×48)
   assets/f4t.js        Free4Talk protocol (same file as word-chain)
   assets/match.js      guess matching: canonical spelling, accents, typos (Node-testable)
@@ -85,7 +85,7 @@ quick-clue/
 ```bash
 node dev/server.js
 # open http://localhost:6969/ : a fake Free4Talk room with 3 players
-# open http://localhost:6969/?app=quick-clue for another app
+# open http://localhost:6969/?app=say-it-not for another app
 ```
 
 Each player can minimize or close the app; *+ Add player* adds more, and UDP loss can be simulated. The fake room serves the repo on `http://localhost:3456/`, the origin `f4t.js` treats as dev.
@@ -98,4 +98,4 @@ node tools/build-dict.mjs
 
 ## License
 
-The code is GPL-3.0 (see [LICENSE](LICENSE)). The Vietnamese word list is derived from Hồ Ngọc Đức's GPL word lists, and the English one is the public-domain ENABLE list: see [word-chain/assets/dict/NOTICE.md](word-chain/assets/dict/NOTICE.md). Quick Clue's word lists were written for this repo.
+The code is GPL-3.0 (see [LICENSE](LICENSE)). The Vietnamese word list is derived from Hồ Ngọc Đức's GPL word lists, and the English one is the public-domain ENABLE list: see [word-chain/assets/dict/NOTICE.md](word-chain/assets/dict/NOTICE.md). Say It Not's word lists were written for this repo.
