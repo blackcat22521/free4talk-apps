@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quick Clue · Tả Nhanh</title>
+    <link rel="icon" href="./icon.png" />
+    <link rel="stylesheet" href="./assets/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header id="top">
+        <div id="brand"><span class="mark" aria-hidden="true"></span><b id="title">Quick Clue</b></div>
+        <div id="status"></div>
+        <div id="tools">
+          <button id="lang-btn" type="button">EN</button>
+          <button id="sound-btn" type="button" aria-pressed="true">🔊</button>
+          <button id="help-btn" type="button">?</button>
+        </div>
+      </header>
+
+      <section id="seats" aria-label="Players"></section>
+
+      <!-- Lobby -->
+      <main id="lobby" class="stage" hidden>
+        <div class="card how">
+          <h2 id="how-title"></h2>
+          <ol id="how-steps"></ol>
+        </div>
+        <div class="card settings">
+          <h2 id="set-title"></h2>
+          <div id="set-rows"></div>
+          <div id="custom-box" hidden>
+            <textarea id="custom-in" spellcheck="false" rows="6"></textarea>
+            <p id="custom-note" class="muted small"></p>
+          </div>
+          <p id="set-note" class="muted"></p>
+        </div>
+        <div id="teams-card" class="card" hidden>
+          <div class="teams-top">
+            <h2 id="teams-title"></h2>
+            <button id="shuffle-btn" type="button" class="ghost tiny"></button>
+          </div>
+          <div id="teams"></div>
+        </div>
+        <div class="lobby-bar">
+          <div id="seat-choice" class="seg"></div>
+          <button id="start-btn" type="button" class="primary"></button>
+          <p id="lobby-msg" class="muted"></p>
+        </div>
+      </main>
+
+      <!-- Playing -->
+      <main id="play" class="stage" hidden>
+        <div id="teambar" hidden></div>
+        <div id="board-card" class="card">
+          <div id="role" aria-live="polite"></div>
+          <div id="timer" aria-hidden="true"><i></i><span></span></div>
+          <!-- Guessers type above the board, so the input never needs scrolling to. -->
+          <div id="guess" hidden>
+            <input id="guess-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" />
+            <button id="send-btn" type="button" class="primary"></button>
+          </div>
+          <p id="reply" role="status"></p>
+          <p id="board-msg"></p>
+          <ol id="board"></ol>
+          <p id="found-line" class="muted"></p>
+          <div id="desc-tools" hidden><button id="done-btn" type="button" class="ghost"></button></div>
+        </div>
+      </main>
+
+      <!-- Game over -->
+      <main id="end" class="stage" hidden>
+        <div id="winner" class="card winner"></div>
+        <div id="team-results" class="card" hidden>
+          <h3 id="teams-rank-title"></h3>
+          <ol id="team-rank" class="ranks"></ol>
+        </div>
+        <div class="card">
+          <h3 id="rank-title"></h3>
+          <ol id="ranking" class="ranks"></ol>
+        </div>
+        <div class="lobby-bar">
+          <button id="again-btn" type="button" class="primary"></button>
+          <p id="end-msg" class="muted"></p>
+        </div>
+      </main>
+
+      <div id="gone" class="stage" hidden><div class="card"><p id="gone-text"></p></div></div>
+    </div>
+
+    <div id="help" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="sheet">
+        <h2 id="help-title"></h2>
+        <dl id="help-body"></dl>
+        <button id="help-close" type="button" class="primary"></button>
+      </div>
+    </div>
+    <div id="toast" role="status" hidden></div>
+
+    <!-- No <form>: Free4Talk's iframe sandbox does not allow forms. -->
+    <script src="./assets/f4t.js"></script>
+    <script src="./assets/match.js"></script>
+    <script src="./assets/words-en.js"></script>
+    <script src="./assets/words-vi.js"></script>
+    <script src="./assets/i18n.js"></script>
+    <script src="./assets/app.js"></script>
+  </body>
+</html>

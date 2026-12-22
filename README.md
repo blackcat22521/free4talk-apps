@@ -5,6 +5,7 @@ External apps for [Free4Talk](https://www.free4talk.com), hosted on GitHub Pages
 | App | Path | URL |
 |---|---|---|
 | Word Chain · Nối Từ | `word-chain` | https://blackcat22521.github.io/free4talk-apps/word-chain/ |
+| Quick Clue · Tả Nhanh | `quick-clue` | https://blackcat22521.github.io/free4talk-apps/quick-clue/ |
 
 ## Word Chain · Nối Từ
 
@@ -47,11 +48,44 @@ tools/build-dict.mjs   rebuilds the dictionaries and checks the opening words
 dev/                   local test bench: a fake Free4Talk room
 ```
 
+## Quick Clue · Tả Nhanh
+
+A describe-and-guess race for a voice room. The describer sees a board of 16 words and describes any of them, in any order, out loud in the room, without saying the word itself. Everyone else races to type the words: the first right guess takes the word, and wrong guesses cost nothing. Everyone describes in turn; most points after the last round wins.
+
+- **Points:** Easy 10, Normal 20, Hard 30, Insane 50 (or *Mixed*). With describer points on, the describer also gets half of each word found.
+- **Bonus words:** when only 4 words are left, 4 more appear, up to 32 a turn. Find them all and the turn ends early.
+- **English and Vietnamese:** each player picks EN or VI for their own screen; the host picks the language of the words (240 easy, 240 normal, 200 hard and 130 insane words in each).
+- **Typos:** *Allowed* takes a guess without accents (*con meo* = *con mèo*) and lets a long word be off by a letter or two (*harbour* = *harbor*). *Exact only* wants the accents right. Either way, case, spaces and the old or new tone placement (*hoà* / *hòa*) don't matter.
+- **Teams:** individual, or 2, 3 or 4 teams. Players pick a team in the lobby (or the host shuffles); every team needs at least 2 players. Teams take turns: only the describer's team guesses, the other teams watch the board. A round gives every team as many turns as the biggest team has players, so everyone describes and every team describes as often.
+- **Custom words (host):** one word a line, with 10, 20, 30, 40 or 50 at the end for its points (else 20); at least 16. Only the host sees the list. Saved in the host's browser.
+- **Settings (host):** words, level, rounds (1–10), turn length (30 s to 3 min), play as, typos, describer points, custom words.
+
+Room and screen:
+
+- **The OWNER's browser is the referee.** It deals the words, checks every guess, runs the clock and broadcasts a public `STATE` over TCP that never holds a word before it is found. The words go privately (`B`) to the describer and to everyone not guessing this turn.
+- **Every guess shows** under the guesser's seat, so the describer can steer them. The board shows found words in the finder's colour; guessers see the other tiles only as their points.
+- **Players and watchers** as in Word Chain: people who join mid-game watch (and see the board). A player who closes the app is dropped; if it was the describer, the turn ends. The host leaving ends the game.
+- **Minimized mode** keeps the clock, the board and the guess box.
+
+Privacy: no accounts, no personal data, no network calls besides Free4Talk messages and the app's own files. `localStorage` keeps only this device's choices (`qc-lang`, `qc-sound`, `qc-watch`) and, for a host, the settings and custom words (`qc-settings`, `qc-custom`).
+
+```
+quick-clue/
+  index.html, icon.png (48×48)
+  assets/f4t.js        Free4Talk protocol (same file as word-chain)
+  assets/match.js      guess matching: canonical spelling, accents, typos (Node-testable)
+  assets/words-en.js   English words by level
+  assets/words-vi.js   Vietnamese words by level
+  assets/app.js        referee and interface
+  assets/i18n.js       English and Vietnamese text
+```
+
 ## Local development
 
 ```bash
 node dev/server.js
 # open http://localhost:6969/ : a fake Free4Talk room with 3 players
+# open http://localhost:6969/?app=quick-clue for another app
 ```
 
 Each player can minimize or close the app; *+ Add player* adds more, and UDP loss can be simulated. The fake room serves the repo on `http://localhost:3456/`, the origin `f4t.js` treats as dev.
@@ -64,4 +98,4 @@ node tools/build-dict.mjs
 
 ## License
 
-The code is GPL-3.0 (see [LICENSE](LICENSE)). The Vietnamese word list is derived from Hồ Ngọc Đức's GPL word lists, and the English one is the public-domain ENABLE list: see [word-chain/assets/dict/NOTICE.md](word-chain/assets/dict/NOTICE.md).
+The code is GPL-3.0 (see [LICENSE](LICENSE)). The Vietnamese word list is derived from Hồ Ngọc Đức's GPL word lists, and the English one is the public-domain ENABLE list: see [word-chain/assets/dict/NOTICE.md](word-chain/assets/dict/NOTICE.md). Quick Clue's word lists were written for this repo.
